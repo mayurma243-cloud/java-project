@@ -1,0 +1,27 @@
+Objectives
+
+The main objectives of this project are as follows:
+
+1. To design and develop a shopping cart system in Java that simulates the complete online shopping process, from browsing products to placing an order, using only the standard Java library.
+
+2. To apply the core principles of object-oriented programming, namely encapsulation, inheritance, polymorphism and abstraction, to a practical, real-world problem.
+
+3. To build a product catalogue organised into five categories (electronics, clothing, books, groceries and home goods) that users can view and search.
+
+4. To implement a shopping cart that allows users to add, update and remove items, while checking every request against the available stock.
+
+5. To support three types of discount coupons (percentage-based, flat-amount and category-specific), each with its own eligibility rules, built on a common abstract base class.
+
+6. To develop a pricing component that calculates the subtotal, discount, tax and shipping charge for each order, and waives the shipping charge for orders above a set amount.
+
+7. To use precise decimal arithmetic through Java's BigDecimal class for all monetary values, in order to avoid floating-point rounding errors.
+
+8. To provide multiple payment options, namely card payment, digital wallet and cash on delivery, through a shared interface.
+
+9. To record each completed order and allow users to view their order history.
+
+10. To validate user input and display clear messages when an action cannot be completed.
+
+11. To organise the source code into separate packages, each with a single responsibility, so that new features can be added with minimal changes to the existing code.
+
+12. To create a companion web page that presents the same store in a graphical form in a web browser.

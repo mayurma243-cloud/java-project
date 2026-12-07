@@ -1,0 +1,152 @@
+Key Code Snippets
+
+This section presents the most important parts of the source code. The complete source code is provided separately.
+
+
+1. Abstract Coupon Class and PercentCoupon (Abstraction and Inheritance)
+
+The Coupon class is an abstract base class for all discount coupons. It stores the coupon code and the minimum order value, and declares the methods discount() and describe(), which every type of coupon must implement. PercentCoupon extends Coupon and gives a percentage discount on the cart subtotal.
+
+File: coupon/Coupon.java
+
+public abstract class Coupon {
+    protected final String code;
+    protected final BigDecimal minOrder;
+
+    protected Coupon(String code, String minOrder) {
+        this.code = code;
+        this.minOrder = new BigDecimal(minOrder);
+    }
+
+    public String getCode() { return code; }
+
+    public boolean isEligible(Cart cart) {
+        return cart.subtotal().compareTo(minOrder) >= 0;
+    }
+
+    public abstract BigDecimal discount(Cart cart);
+    public abstract String describe();
+}
+
+File: coupon/PercentCoupon.java
+
+public class PercentCoupon extends Coupon {
+    private final int percent;
+
+    public PercentCoupon(String code, int percent, String minOrder) {
+        super(code, minOrder);
+        this.percent = percent;
+    }
+
+    @Override
+    public BigDecimal discount(Cart cart) {
+        return cart.subtotal().multiply(BigDecimal.valueOf(percent))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+    }
+
+    @Override
+    public String describe() { return percent + "% off orders over $" + minOrder; }
+}
+
+
+2. PaymentMethod Interface and WalletPayment (Interfaces and Polymorphism)
+
+The PaymentMethod interface defines the methods that every payment option must provide. WalletPayment implements this interface and accepts the payment only if the wallet balance is sufficient. Because all payment options implement the same interface, the checkout process can handle any of them in the same way.
+
+File: payment/PaymentMethod.java
+
+public interface PaymentMethod {
+    boolean pay(BigDecimal amount);
+    String name();
+}
+
+File: payment/WalletPayment.java
+
+public class WalletPayment implements PaymentMethod {
+    private BigDecimal balance;
+
+    public WalletPayment(String balance) { this.balance = new BigDecimal(balance); }
+
+    @Override
+    public boolean pay(BigDecimal amount) {
+        if (balance.compareTo(amount) < 0) return false;
+        balance = balance.subtract(amount);
+        return true;
+    }
+
+    @Override
+    public String name() {
+        return "Wallet (remaining $" + balance.setScale(2, RoundingMode.HALF_UP) + ")";
+    }
+}
+
+
+3. Adding an Item to the Cart (Stock Validation)
+
+The add() method of the Cart class adds a product to the cart. If the product is already in the cart, its quantity is increased instead of creating a new entry. Before any change is made, the method checks that the quantity is positive and that the total quantity does not exceed the available stock.
+
+File: model/Cart.java
+
+public void add(Product p, int qty) {
+    if (qty <= 0) throw new IllegalArgumentException("Quantity must be positive.");
+    CartItem existing = items.get(p.getId());
+    int newQty = (existing == null ? 0 : existing.getQuantity()) + qty;
+    if (newQty > p.getStock()) {
+        throw new IllegalArgumentException("Only " + p.getStock() + " unit(s) of "
+                + p.getName() + " in stock (cart would have " + newQty + ").");
+    }
+    if (existing == null) items.put(p.getId(), new CartItem(p, qty));
+    else existing.setQuantity(newQty);
+}
+
+
+4. Price Calculation (PricingEngine)
+
+The calculate() method works out the full bill for a cart. It applies the coupon discount only if the coupon is eligible, adds 8% tax to the discounted amount, and adds a shipping fee unless the discounted amount reaches the free-shipping limit. All values are calculated with BigDecimal and rounded to two decimal places to avoid rounding errors.
+
+File: pricing/PricingEngine.java
+
+public static final BigDecimal TAX_RATE = new BigDecimal("0.08");           // 8%
+public static final BigDecimal FREE_SHIPPING_OVER = new BigDecimal("100.00");
+public static final BigDecimal SHIPPING_FEE = new BigDecimal("7.99");
+
+public static PriceBreakdown calculate(Cart cart) {
+    PriceBreakdown b = new PriceBreakdown();
+    b.subtotal = cart.subtotal();
+    Coupon c = cart.getCoupon();
+    b.discount = (c != null && c.isEligible(cart)) ? c.discount(cart) : BigDecimal.ZERO;
+    b.discount = b.discount.setScale(2, RoundingMode.HALF_UP);
+    b.afterDiscount = b.subtotal.subtract(b.discount);
+    b.tax = b.afterDiscount.multiply(TAX_RATE).setScale(2, RoundingMode.HALF_UP);
+    b.shipping = (cart.isEmpty() || b.afterDiscount.compareTo(FREE_SHIPPING_OVER) >= 0)
+            ? BigDecimal.ZERO.setScale(2) : SHIPPING_FEE;
+    b.total = b.afterDiscount.add(b.tax).add(b.shipping).setScale(2, RoundingMode.HALF_UP);
+    return b;
+}
+
+
+5. Checkout Process (OrderService)
+
+The checkout() method carries out the complete checkout process shown in Figure 2. It checks that the cart is not empty, confirms that every item is still in stock, calculates the total and processes the payment. Stock is reduced only after the payment succeeds. The completed order is then saved in the order history and the cart is cleared.
+
+File: order/OrderService.java
+
+public Order checkout(Cart cart, PaymentMethod method) {
+    if (cart.isEmpty()) throw new IllegalStateException("Cart is empty.");
+
+    // Re-validate stock right before purchase
+    for (CartItem i : cart.getItems()) {
+        if (i.getQuantity() > i.getProduct().getStock())
+            throw new IllegalStateException("Stock changed for " + i.getProduct().getName());
+    }
+
+    PriceBreakdown price = PricingEngine.calculate(cart);
+    if (!method.pay(price.total))
+        throw new IllegalStateException("Payment failed via " + method.name() + ".");
+
+    for (CartItem i : cart.getItems()) i.getProduct().reduceStock(i.getQuantity());
+    Order order = new Order(cart, price, method.name());
+    history.add(order);
+    cart.clear();
+    return order;
+}

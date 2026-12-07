@@ -1,0 +1,49 @@
+Class Design
+
+The system consists of 18 Java source files organised into seven packages, each with a single responsibility.
+
+1. com.javamart
+
+- Main: The entry point of the application. It displays the console menu, reads user input and connects all other parts of the system.
+
+2. com.javamart.model
+
+- Category (enum): Defines the five product categories: ELECTRONICS, CLOTHING, BOOKS, GROCERY and HOME.
+- Product: Stores a product's ID, name, category, price and stock. Stock can only be reduced through reduceStock(), which prevents it from going below zero.
+- CartItem: Links a product to the quantity selected and calculates the line total.
+- Cart: Holds the cart items and the applied coupon. It allows items to be added, updated and removed, checks every change against the available stock, and calculates the subtotal.
+
+3. com.javamart.service
+
+- Inventory: Stores the product catalogue and allows products to be listed, found by ID or searched by name or category.
+
+4. com.javamart.coupon
+
+- Coupon (abstract class): The base class for all coupons. It stores the coupon code and minimum order value, and declares the abstract methods discount() and describe().
+- PercentCoupon: Gives a percentage off the whole subtotal (for example, SAVE10).
+- FlatCoupon: Gives a fixed amount off the order (for example, FLAT20).
+- CategoryCoupon: Gives a percentage off items from one category only (for example, BOOKS25).
+
+5. com.javamart.pricing
+
+- PricingEngine: Calculates the subtotal, discount, 8% tax, shipping charge and final total for a cart. Shipping is free above a set order value.
+- PriceBreakdown: Holds the results of the price calculation.
+
+6. com.javamart.payment
+
+- PaymentMethod (interface): Declares the methods pay() and name(), which every payment option must implement.
+- CardPayment: Simulates card payment and accepts only card numbers that pass the Luhn checksum.
+- WalletPayment: Simulates a prepaid wallet and accepts the payment only if the balance is sufficient.
+- CashOnDelivery: Always accepts the order, with payment made on delivery.
+
+7. com.javamart.order
+
+- Order: Stores a completed purchase, including its order number, items, price breakdown, payment method, and date and time.
+- OrderService: Carries out the checkout process and keeps the order history.
+
+Relationships Between Classes
+
+- Inheritance: PercentCoupon, FlatCoupon and CategoryCoupon extend the abstract class Coupon.
+- Interface implementation: CardPayment, WalletPayment and CashOnDelivery implement the PaymentMethod interface.
+- Composition and association: A Cart contains CartItem objects, each CartItem refers to a Product, and each Product belongs to a Category. The Inventory holds products, and the OrderService holds completed orders.
+- Polymorphism: The PricingEngine calls discount() on any type of coupon, and the OrderService calls pay() on any payment method, without needing to know the exact type of either.

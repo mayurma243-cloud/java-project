@@ -1,0 +1,15 @@
+References
+
+[1] Oracle, "Lesson: Object-Oriented Programming Concepts," The Java Tutorials. [Online]. Available: https://docs.oracle.com/javase/tutorial/java/concepts/ (accessed Dec. 6, 2026).
+
+[2] Oracle, "Class BigDecimal," Java SE 17 & JDK 17 API Documentation. [Online]. Available: https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html (accessed Dec. 6, 2026).
+
+[3] H. P. Luhn, "Computer for verifying numbers," U.S. Patent 2 950 048, Aug. 23, 1960. [Online]. Available: https://patents.google.com/patent/US2950048A (accessed Dec. 6, 2026).
+
+[4] J. Bloch, Effective Java, 3rd ed. Boston, MA, USA: Addison-Wesley, 2018.
+
+[5] R. C. Martin, Clean Code: A Handbook of Agile Software Craftsmanship. Upper Saddle River, NJ, USA: Prentice Hall, 2008.
+
+[6] S. Tyagi, S. Yadav, U. Singhal, and H. Chaudhary, "Analysis and development of e-commerce web application," in Proc. 2022 5th Int. Conf. Comput. Intell. Commun. Technol. (CCICT), 2022, pp. 65-72, doi: 10.1109/CCICT56684.2022.00024. [Online]. Available: https://ieeexplore.ieee.org/document/9913557
+
+[7] J. He, "Design and implementation of e-commerce system based on the Web," in Proc. 2011 IEEE 3rd Int. Conf. Commun. Softw. Netw. (ICCSN), Xi'an, China, 2011, pp. 66-68, doi: 10.1109/ICCSN.2011.6014390. [Online]. Available: https://ieeexplore.ieee.org/document/6014390

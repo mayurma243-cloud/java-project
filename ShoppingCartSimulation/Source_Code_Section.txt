@@ -1,0 +1,523 @@
+Implementation: Key Source Code
+
+This section presents the main source code of the JavaMart system, grouped by package. Package declarations and import statements have been omitted for brevity, and only the most important methods of the Main class are shown.
+
+
+1. Product Model
+
+The Category enumeration restricts every product to one of five fixed categories. The Product class stores the details of each item sold in the store. Its ID, name, category and price are declared final, so they cannot change after the product is created. The stock is the only value that changes, and it can only be reduced through the reduceStock() method, which prevents the stock from falling below zero. The price is stored as a BigDecimal rounded to two decimal places.
+
+File: model/Category.java
+
+public enum Category { ELECTRONICS, CLOTHING, BOOKS, GROCERY, HOME }
+
+File: model/Product.java
+
+public class Product {
+    private final String id;
+    private final String name;
+    private final Category category;
+    private final BigDecimal price;
+    private int stock;
+
+    public Product(String id, String name, Category category, String price, int stock) {
+        this.id = id;
+        this.name = name;
+        this.category = category;
+        this.price = new BigDecimal(price).setScale(2, RoundingMode.HALF_UP);
+        this.stock = stock;
+    }
+
+    public String getId() { return id; }
+    public String getName() { return name; }
+    public Category getCategory() { return category; }
+    public BigDecimal getPrice() { return price; }
+    public int getStock() { return stock; }
+
+    public void reduceStock(int qty) {
+        if (qty > stock) throw new IllegalStateException("Insufficient stock for " + name);
+        stock -= qty;
+    }
+}
+
+
+2. Cart Item
+
+A CartItem links a product to the quantity the customer has selected. The lineTotal() method returns the cost of that line by multiplying the product price by the quantity.
+
+File: model/CartItem.java
+
+public class CartItem {
+    private final Product product;
+    private int quantity;
+
+    public CartItem(Product product, int quantity) {
+        this.product = product;
+        this.quantity = quantity;
+    }
+
+    public Product getProduct() { return product; }
+    public int getQuantity() { return quantity; }
+    public void setQuantity(int quantity) { this.quantity = quantity; }
+
+    public BigDecimal lineTotal() {
+        return product.getPrice().multiply(BigDecimal.valueOf(quantity));
+    }
+}
+
+
+3. Shopping Cart
+
+The Cart class holds the items the customer intends to buy, along with any coupon that has been applied. Items are stored in a LinkedHashMap keyed by product ID, which allows fast lookup while keeping items in the order they were added. The add() method increases the quantity if the product is already in the cart, and every addition or update is checked against the available stock. Setting a quantity to zero removes the item. The subtotal() method adds up the line totals of all items.
+
+File: model/Cart.java
+
+public class Cart {
+    private final Map<String, CartItem> items = new LinkedHashMap<>();
+    private Coupon appliedCoupon;
+
+    public void add(Product p, int qty) {
+        if (qty <= 0) throw new IllegalArgumentException("Quantity must be positive.");
+        CartItem existing = items.get(p.getId());
+        int newQty = (existing == null ? 0 : existing.getQuantity()) + qty;
+        if (newQty > p.getStock()) {
+            throw new IllegalArgumentException("Only " + p.getStock() + " unit(s) of "
+                    + p.getName() + " in stock (cart would have " + newQty + ").");
+        }
+        if (existing == null) items.put(p.getId(), new CartItem(p, qty));
+        else existing.setQuantity(newQty);
+    }
+
+    public void updateQuantity(String productId, int qty) {
+        String key = productId.trim().toUpperCase();
+        CartItem item = items.get(key);
+        if (item == null) throw new IllegalArgumentException("Item not in cart.");
+        if (qty == 0) { items.remove(key); return; }
+        if (qty < 0) throw new IllegalArgumentException("Quantity cannot be negative.");
+        if (qty > item.getProduct().getStock())
+            throw new IllegalArgumentException("Only " + item.getProduct().getStock() + " in stock.");
+        item.setQuantity(qty);
+    }
+
+    public void remove(String productId) {
+        if (items.remove(productId.trim().toUpperCase()) == null)
+            throw new IllegalArgumentException("Item not in cart.");
+    }
+
+    public void clear() { items.clear(); appliedCoupon = null; }
+    public boolean isEmpty() { return items.isEmpty(); }
+    public Collection<CartItem> getItems() { return items.values(); }
+    public Coupon getCoupon() { return appliedCoupon; }
+    public void setCoupon(Coupon c) { appliedCoupon = c; }
+
+    public int totalUnits() {
+        int n = 0;
+        for (CartItem i : items.values()) n += i.getQuantity();
+        return n;
+    }
+
+    public BigDecimal subtotal() {
+        BigDecimal sum = BigDecimal.ZERO;
+        for (CartItem i : items.values()) sum = sum.add(i.lineTotal());
+        return sum.setScale(2, RoundingMode.HALF_UP);
+    }
+}
+
+
+4. Inventory
+
+The Inventory class manages the product catalogue. The find() method returns an Optional, which makes it clear that a product with the given ID may not exist. The search() method returns all products whose name or category contains the keyword entered by the user, ignoring differences in upper and lower case.
+
+File: service/Inventory.java
+
+public class Inventory {
+    private final Map<String, Product> products = new LinkedHashMap<>();
+
+    public void add(Product p) { products.put(p.getId().toUpperCase(), p); }
+
+    public Optional<Product> find(String id) {
+        return Optional.ofNullable(products.get(id.trim().toUpperCase()));
+    }
+
+    public Collection<Product> all() { return products.values(); }
+
+    public List<Product> search(String keyword) {
+        String k = keyword.toLowerCase();
+        List<Product> result = new ArrayList<>();
+        for (Product p : products.values()) {
+            if (p.getName().toLowerCase().contains(k)
+                    || p.getCategory().name().toLowerCase().contains(k)) {
+                result.add(p);
+            }
+        }
+        return result;
+    }
+}
+
+
+5. Coupon Hierarchy
+
+Coupons demonstrate abstraction and inheritance. The abstract Coupon class stores the code and minimum order value common to all coupons, and provides a default isEligible() method that checks whether the cart subtotal meets the minimum. It declares the abstract methods discount() and describe(), which each subclass must implement in its own way.
+
+File: coupon/Coupon.java
+
+/** Base class for all discount coupons. */
+public abstract class Coupon {
+    protected final String code;
+    protected final BigDecimal minOrder;
+
+    protected Coupon(String code, String minOrder) {
+        this.code = code;
+        this.minOrder = new BigDecimal(minOrder);
+    }
+
+    public String getCode() { return code; }
+
+    public boolean isEligible(Cart cart) {
+        return cart.subtotal().compareTo(minOrder) >= 0;
+    }
+
+    public abstract BigDecimal discount(Cart cart);
+    public abstract String describe();
+}
+
+PercentCoupon gives a percentage discount on the whole cart subtotal.
+
+File: coupon/PercentCoupon.java
+
+public class PercentCoupon extends Coupon {
+    private final int percent;
+
+    public PercentCoupon(String code, int percent, String minOrder) {
+        super(code, minOrder);
+        this.percent = percent;
+    }
+
+    @Override
+    public BigDecimal discount(Cart cart) {
+        return cart.subtotal().multiply(BigDecimal.valueOf(percent))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+    }
+
+    @Override
+    public String describe() { return percent + "% off orders over $" + minOrder; }
+}
+
+FlatCoupon takes a fixed amount off the order. The min() method ensures that the discount can never be greater than the subtotal, so the total never becomes negative.
+
+File: coupon/FlatCoupon.java
+
+public class FlatCoupon extends Coupon {
+    private final BigDecimal amount;
+
+    public FlatCoupon(String code, String amount, String minOrder) {
+        super(code, minOrder);
+        this.amount = new BigDecimal(amount).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    @Override
+    public BigDecimal discount(Cart cart) { return amount.min(cart.subtotal()); }
+
+    @Override
+    public String describe() { return "$" + amount + " off orders over $" + minOrder; }
+}
+
+CategoryCoupon gives a percentage discount only on items from a particular category. It overrides isEligible(), so the coupon applies whenever the cart contains at least one item from that category, and it calculates the discount only on the total of those items.
+
+File: coupon/CategoryCoupon.java
+
+public class CategoryCoupon extends Coupon {
+    private final Category category;
+    private final int percent;
+
+    public CategoryCoupon(String code, Category category, int percent) {
+        super(code, "0");
+        this.category = category;
+        this.percent = percent;
+    }
+
+    @Override
+    public boolean isEligible(Cart cart) {
+        for (CartItem i : cart.getItems())
+            if (i.getProduct().getCategory() == category) return true;
+        return false;
+    }
+
+    @Override
+    public BigDecimal discount(Cart cart) {
+        BigDecimal base = BigDecimal.ZERO;
+        for (CartItem i : cart.getItems())
+            if (i.getProduct().getCategory() == category) base = base.add(i.lineTotal());
+        return base.multiply(BigDecimal.valueOf(percent))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+    }
+
+    @Override
+    public String describe() { return percent + "% off all " + category + " items"; }
+}
+
+
+6. Pricing
+
+PriceBreakdown is a simple data class that holds every part of the bill. PricingEngine performs the calculation. It is declared final and has a private constructor, so it cannot be extended or instantiated, and its constants keep the tax rate and shipping rules in one place. The calculate() method applies the coupon discount only if the coupon is eligible, adds 8% tax to the discounted amount, and adds the shipping fee unless the discounted amount reaches the free-shipping limit. Every amount is rounded to two decimal places using half-up rounding.
+
+File: pricing/PriceBreakdown.java
+
+public class PriceBreakdown {
+    public BigDecimal subtotal;
+    public BigDecimal discount;
+    public BigDecimal afterDiscount;
+    public BigDecimal tax;
+    public BigDecimal shipping;
+    public BigDecimal total;
+}
+
+File: pricing/PricingEngine.java
+
+public final class PricingEngine {
+    public static final BigDecimal TAX_RATE = new BigDecimal("0.08");           // 8%
+    public static final BigDecimal FREE_SHIPPING_OVER = new BigDecimal("100.00");
+    public static final BigDecimal SHIPPING_FEE = new BigDecimal("7.99");
+
+    private PricingEngine() { }
+
+    public static PriceBreakdown calculate(Cart cart) {
+        PriceBreakdown b = new PriceBreakdown();
+        b.subtotal = cart.subtotal();
+        Coupon c = cart.getCoupon();
+        b.discount = (c != null && c.isEligible(cart)) ? c.discount(cart) : BigDecimal.ZERO;
+        b.discount = b.discount.setScale(2, RoundingMode.HALF_UP);
+        b.afterDiscount = b.subtotal.subtract(b.discount);
+        b.tax = b.afterDiscount.multiply(TAX_RATE).setScale(2, RoundingMode.HALF_UP);
+        b.shipping = (cart.isEmpty() || b.afterDiscount.compareTo(FREE_SHIPPING_OVER) >= 0)
+                ? BigDecimal.ZERO.setScale(2) : SHIPPING_FEE;
+        b.total = b.afterDiscount.add(b.tax).add(b.shipping).setScale(2, RoundingMode.HALF_UP);
+        return b;
+    }
+}
+
+
+7. Payment Methods
+
+Payment methods demonstrate interfaces and polymorphism. The PaymentMethod interface declares the two methods that every payment option must provide. Because the checkout process only depends on this interface, it can accept any payment method without knowing its exact type.
+
+File: payment/PaymentMethod.java
+
+public interface PaymentMethod {
+    boolean pay(BigDecimal amount);
+    String name();
+}
+
+CardPayment simulates a card payment. It removes any spaces from the card number and accepts the payment only if the number has 13 to 19 digits and passes the Luhn checksum, the standard algorithm used to detect mistyped card numbers. For privacy, only the last four digits are displayed.
+
+File: payment/CardPayment.java
+
+/** Simulated card payment: only validates the number with the Luhn checksum. */
+public class CardPayment implements PaymentMethod {
+    private final String cardNumber;
+
+    public CardPayment(String cardNumber) {
+        this.cardNumber = cardNumber == null ? "" : cardNumber.replaceAll("\\s", "");
+    }
+
+    @Override
+    public boolean pay(BigDecimal amount) { return luhnValid(cardNumber); }
+
+    @Override
+    public String name() {
+        return "Card ending " + cardNumber.substring(Math.max(0, cardNumber.length() - 4));
+    }
+
+    static boolean luhnValid(String num) {
+        if (!num.matches("\\d{13,19}")) return false;
+        int sum = 0;
+        boolean dbl = false;
+        for (int i = num.length() - 1; i >= 0; i--) {
+            int d = num.charAt(i) - '0';
+            if (dbl) { d *= 2; if (d > 9) d -= 9; }
+            sum += d;
+            dbl = !dbl;
+        }
+        return sum % 10 == 0;
+    }
+}
+
+WalletPayment simulates a prepaid wallet. The payment succeeds only if the balance covers the full amount, in which case the amount is deducted. CashOnDelivery always accepts the order, as payment is collected on delivery.
+
+File: payment/WalletPayment.java
+
+public class WalletPayment implements PaymentMethod {
+    private BigDecimal balance;
+
+    public WalletPayment(String balance) { this.balance = new BigDecimal(balance); }
+
+    @Override
+    public boolean pay(BigDecimal amount) {
+        if (balance.compareTo(amount) < 0) return false;
+        balance = balance.subtract(amount);
+        return true;
+    }
+
+    @Override
+    public String name() {
+        return "Wallet (remaining $" + balance.setScale(2, RoundingMode.HALF_UP) + ")";
+    }
+}
+
+File: payment/CashOnDelivery.java
+
+public class CashOnDelivery implements PaymentMethod {
+    @Override
+    public boolean pay(BigDecimal amount) { return true; }
+
+    @Override
+    public String name() { return "Cash on Delivery"; }
+}
+
+
+8. Orders and Checkout
+
+The Order class stores the details of a completed purchase. The static variable nextId gives every order a unique number, starting from 1001, and the date and time are recorded automatically when the order is created.
+
+File: order/Order.java
+
+public class Order {
+    private static int nextId = 1001;
+
+    private final int orderId;
+    private final List<String> lines = new ArrayList<>();
+    private final PriceBreakdown price;
+    private final String payment;
+    private final LocalDateTime placedAt = LocalDateTime.now();
+
+    public Order(Cart cart, PriceBreakdown price, String payment) {
+        this.orderId = nextId++;
+        for (CartItem i : cart.getItems()) {
+            lines.add(String.format("%-24s x%-3d $%10s",
+                    i.getProduct().getName(), i.getQuantity(), i.lineTotal()));
+        }
+        this.price = price;
+        this.payment = payment;
+    }
+
+    public int getOrderId() { return orderId; }
+    public List<String> getLines() { return lines; }
+    public PriceBreakdown getPrice() { return price; }
+    public String getPayment() { return payment; }
+    public LocalDateTime getPlacedAt() { return placedAt; }
+}
+
+The checkout() method of OrderService carries out the checkout process shown in Figure 2. It checks that the cart is not empty, confirms that every item is still in stock, calculates the total and processes the payment. The stock is reduced only after the payment succeeds, which ensures that a failed payment leaves the store unchanged. The order is then added to the history and the cart is cleared.
+
+File: order/OrderService.java
+
+public class OrderService {
+    private final List<Order> history = new ArrayList<>();
+
+    public Order checkout(Cart cart, PaymentMethod method) {
+        if (cart.isEmpty()) throw new IllegalStateException("Cart is empty.");
+
+        // Re-validate stock right before purchase
+        for (CartItem i : cart.getItems()) {
+            if (i.getQuantity() > i.getProduct().getStock())
+                throw new IllegalStateException("Stock changed for " + i.getProduct().getName());
+        }
+
+        PriceBreakdown price = PricingEngine.calculate(cart);
+        if (!method.pay(price.total))
+            throw new IllegalStateException("Payment failed via " + method.name() + ".");
+
+        for (CartItem i : cart.getItems()) i.getProduct().reduceStock(i.getQuantity());
+        Order order = new Order(cart, price, method.name());
+        history.add(order);
+        cart.clear();
+        return order;
+    }
+
+    public List<Order> getHistory() { return history; }
+}
+
+
+9. Main Class
+
+The Main class is the entry point of the application. The seedData() method loads the product catalogue and the three coupons when the program starts.
+
+File: Main.java (seedData method)
+
+private void seedData() {
+    inventory.add(new Product("E101", "Wireless Headphones", Category.ELECTRONICS, "59.99", 10));
+    inventory.add(new Product("E102", "USB-C Charger 65W", Category.ELECTRONICS, "29.50", 25));
+    inventory.add(new Product("E103", "Mechanical Keyboard", Category.ELECTRONICS, "89.00", 5));
+    inventory.add(new Product("C201", "Cotton T-Shirt", Category.CLOTHING, "14.99", 50));
+    inventory.add(new Product("C202", "Denim Jeans", Category.CLOTHING, "39.95", 20));
+    inventory.add(new Product("B301", "Effective Java", Category.BOOKS, "45.00", 8));
+    inventory.add(new Product("B302", "Clean Code", Category.BOOKS, "37.49", 3));
+    inventory.add(new Product("G401", "Organic Coffee 1kg", Category.GROCERY, "18.75", 30));
+    inventory.add(new Product("H501", "Desk Lamp", Category.HOME, "24.99", 12));
+
+    addCoupon(new PercentCoupon("SAVE10", 10, "50"));
+    addCoupon(new FlatCoupon("FLAT20", "20", "150"));
+    addCoupon(new CategoryCoupon("BOOKS25", Category.BOOKS, 25));
+}
+
+The run() method displays the main menu in a loop and calls the matching method for each option. Any IllegalArgumentException or IllegalStateException raised by an invalid action is caught here and shown to the user as a message, so the program continues running instead of stopping. This matches the flowchart in Figure 1.
+
+File: Main.java (run and printMenu methods)
+
+void run() {
+    System.out.println("=============================================");
+    System.out.println("     Welcome to JavaMart - Shopping Cart     ");
+    System.out.println("=============================================");
+    while (true) {
+        printMenu();
+        String choice = prompt("Choose an option: ");
+        if (choice == null) { System.out.println("\nInput closed. Goodbye!"); return; }
+        try {
+            switch (choice) {
+                case "1": listProducts(inventory.all()); break;
+                case "2": searchProducts(); break;
+                case "3": addToCart(); break;
+                case "4": viewCart(); break;
+                case "5": updateCart(); break;
+                case "6": removeFromCart(); break;
+                case "7": applyCoupon(); break;
+                case "8": checkout(); break;
+                case "9": showOrders(); break;
+                case "0": System.out.println("Thanks for shopping at JavaMart. Goodbye!"); return;
+                default: System.out.println("Invalid option. Try again.");
+            }
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            System.out.println("!! " + e.getMessage());
+        }
+    }
+}
+
+private void printMenu() {
+    System.out.println("\n---------------- MAIN MENU ----------------  [Cart: "
+            + cart.totalUnits() + " item(s), $" + cart.subtotal() + "]");
+    System.out.println(" 1. View all products     6. Remove item from cart");
+    System.out.println(" 2. Search products       7. Apply coupon");
+    System.out.println(" 3. Add item to cart      8. Checkout");
+    System.out.println(" 4. View cart             9. Order history");
+    System.out.println(" 5. Update item quantity  0. Exit");
+}
+
+The checkout() method of the Main class displays the cart, asks the user to choose a payment method, creates the matching PaymentMethod object and passes it to the OrderService.
+
+File: Main.java (checkout method)
+
+private void checkout() {
+    if (cart.isEmpty()) { System.out.println("Your cart is empty."); return; }
+    viewCart();
+    System.out.println("\nPayment methods: 1) Card  2) " + wallet.name() + "  3) Cash on Delivery");
+    PaymentMethod method;
+    switch (promptRequired("Select payment: ")) {
+        case "1": method = new CardPayment(promptRequired("Card number: ")); break;
+        case "2": method = wallet; break;
+        case "3": method = new CashOnDelivery(); break;
+        default: throw new IllegalArgumentException("Invalid payment option.");
+    }
+    Order o = orderService.checkout(cart, method);
+    System.out.println("\n*** Order #" + o.getOrderId() + " placed successfully! ***");
+    System.out.println("Paid $" + o.getPrice().total + " via " + o.getPayment());
+}

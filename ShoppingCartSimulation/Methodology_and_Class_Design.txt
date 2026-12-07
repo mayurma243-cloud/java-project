@@ -1,0 +1,96 @@
+Methodology
+
+The project was developed using an object-oriented approach in Java and followed four main stages: requirement analysis, system design, implementation and testing.
+
+1. Requirement Analysis
+
+The first stage was to study how a typical online store works and to identify the main activities a customer carries out. These are browsing and searching for products, adding items to a cart, changing quantities, removing items, applying a discount coupon, paying for the order and reviewing past orders. From these activities, the business rules that the system must enforce were identified:
+
+- A customer cannot order more units of a product than are available in stock.
+- A coupon gives a discount only when its conditions are met.
+- Tax is added to every order, along with a shipping charge that is waived for orders above a set value.
+- An order is placed only if the payment succeeds, and stock is reduced only after a successful payment.
+
+2. System Design
+
+The main real-world entities of an online store were identified and modelled as classes: products, the cart, the items in the cart, coupons, payment methods and orders. Related classes were grouped into packages (model, service, coupon, pricing, payment and order), so that each package has a single, clearly defined responsibility.
+
+Where several classes share the same behaviour but differ in their details, abstraction was used. All coupon types extend a common abstract class, and all payment methods implement a common interface. This allows the rest of the program to work with any coupon or payment method in the same way, and allows new types to be added without changing the existing code. Product categories are represented by an enumeration, which restricts each product to a fixed set of valid categories.
+
+3. Implementation
+
+The system was implemented in Java using only the standard library, and it can be compiled and run with JDK 11 or later. The key implementation decisions were as follows:
+
+- Precise money handling: All prices and amounts are stored as BigDecimal values and rounded to two decimal places using half-up rounding. This avoids the rounding errors that occur with floating-point types such as double.
+- In-memory data storage: Products and cart items are stored in LinkedHashMap collections, which allow fast lookup by product ID while keeping items in the order they were added. Completed orders are stored in an ArrayList. The product catalogue and the available coupons are loaded when the program starts.
+- Console interface: The user interacts with the system through a numbered text menu that is shown repeatedly until the user chooses to exit.
+- Error handling: Invalid actions, such as entering a non-numeric quantity, using an unknown product ID or requesting more units than are in stock, raise an IllegalArgumentException or IllegalStateException with a clear message. These exceptions are caught in the main menu loop and displayed to the user, so the program continues running instead of stopping.
+
+The checkout process, which is the most important workflow in the system, is carried out in the following order:
+
+a) The system checks that the cart is not empty.
+b) The stock of every item in the cart is checked again, in case it has changed since the item was added.
+c) The pricing engine calculates the subtotal, discount, tax, shipping charge and final total.
+d) The selected payment method is charged. If the payment fails, the order is cancelled and the cart is left unchanged.
+e) If the payment succeeds, the stock of each product is reduced by the quantity purchased.
+f) A new order is created with a unique order number, the date and time of purchase and the payment method used, and it is added to the order history.
+g) The cart is cleared, ready for the next purchase.
+
+4. Testing
+
+The program was tested by running it through the console menu with both valid and invalid input. Test cases included adding items within and beyond the available stock, updating and removing cart items, applying coupons to carts that did and did not meet their conditions, checking out with each of the three payment methods, entering an invalid card number, attempting a wallet payment with an insufficient balance, and confirming that stock levels and order history were updated correctly after each purchase.
+
+5. Web Interface
+
+A companion web page was developed using HTML, CSS and JavaScript in a single file, without any external libraries. It presents the same store in a graphical form in a web browser.
+
+
+Class Design
+
+The system consists of 18 Java source files organised into seven packages, each with a single responsibility.
+
+1. com.javamart
+
+- Main: The entry point of the application. It displays the console menu, reads user input and connects all other parts of the system.
+
+2. com.javamart.model
+
+- Category (enum): Defines the five product categories: ELECTRONICS, CLOTHING, BOOKS, GROCERY and HOME.
+- Product: Stores a product's ID, name, category, price and stock. Stock can only be reduced through reduceStock(), which prevents it from going below zero.
+- CartItem: Links a product to the quantity selected and calculates the line total.
+- Cart: Holds the cart items and the applied coupon. It allows items to be added, updated and removed, checks every change against the available stock, and calculates the subtotal.
+
+3. com.javamart.service
+
+- Inventory: Stores the product catalogue and allows products to be listed, found by ID or searched by name or category.
+
+4. com.javamart.coupon
+
+- Coupon (abstract class): The base class for all coupons. It stores the coupon code and minimum order value, and declares the abstract methods discount() and describe().
+- PercentCoupon: Gives a percentage off the whole subtotal (for example, SAVE10).
+- FlatCoupon: Gives a fixed amount off the order (for example, FLAT20).
+- CategoryCoupon: Gives a percentage off items from one category only (for example, BOOKS25).
+
+5. com.javamart.pricing
+
+- PricingEngine: Calculates the subtotal, discount, 8% tax, shipping charge and final total for a cart. Shipping is free above a set order value.
+- PriceBreakdown: Holds the results of the price calculation.
+
+6. com.javamart.payment
+
+- PaymentMethod (interface): Declares the methods pay() and name(), which every payment option must implement.
+- CardPayment: Simulates card payment and accepts only card numbers that pass the Luhn checksum.
+- WalletPayment: Simulates a prepaid wallet and accepts the payment only if the balance is sufficient.
+- CashOnDelivery: Always accepts the order, with payment made on delivery.
+
+7. com.javamart.order
+
+- Order: Stores a completed purchase, including its order number, items, price breakdown, payment method, and date and time.
+- OrderService: Carries out the checkout process and keeps the order history.
+
+Relationships Between Classes
+
+- Inheritance: PercentCoupon, FlatCoupon and CategoryCoupon extend the abstract class Coupon.
+- Interface implementation: CardPayment, WalletPayment and CashOnDelivery implement the PaymentMethod interface.
+- Composition and association: A Cart contains CartItem objects, each CartItem refers to a Product, and each Product belongs to a Category. The Inventory holds products, and the OrderService holds completed orders.
+- Polymorphism: The PricingEngine calls discount() on any type of coupon, and the OrderService calls pay() on any payment method, without needing to know the exact type of either.

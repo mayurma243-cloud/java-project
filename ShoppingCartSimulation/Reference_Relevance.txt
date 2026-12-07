@@ -1,0 +1,22 @@
+Relevance of References
+
+[1] Oracle, "Lesson: Object-Oriented Programming Concepts," The Java Tutorials.
+This official tutorial from Oracle, the developer of Java, explains the core concepts of object-oriented programming, including objects, classes, inheritance and interfaces. These concepts form the foundation of the JavaMart design. Real-world entities such as products, carts and orders are modelled as classes, the three coupon types inherit from a common abstract Coupon class, and the three payment options implement the shared PaymentMethod interface. This reference supports the design approach described in the Introduction, Methodology and Class Design sections.
+
+[2] Oracle, "Class BigDecimal," Java SE 17 & JDK 17 API Documentation.
+This is the official documentation for the BigDecimal class, which JavaMart uses for every monetary value, including product prices, discounts, tax, shipping charges and wallet balances. The documentation describes how BigDecimal represents decimal numbers exactly and how rounding modes such as HALF_UP control the result of a calculation. This supports the decision to use BigDecimal instead of floating-point types such as double, which cannot represent many decimal values exactly and can introduce rounding errors into a bill. It is directly relevant to the PricingEngine class and the coupon classes.
+
+[3] H. P. Luhn, "Computer for verifying numbers," U.S. Patent 2 950 048, 1960.
+This patent by Hans Peter Luhn describes the checksum method now known as the Luhn algorithm, which is widely used to detect mistakes in identification numbers such as credit and debit card numbers. JavaMart's CardPayment class uses this algorithm to check whether an entered card number is valid before accepting a simulated card payment, and the same check is used on the companion web page. Citing the original source shows where this validation method comes from.
+
+[4] J. Bloch, Effective Java, 3rd ed., Addison-Wesley, 2018.
+This book is a widely respected guide to writing correct and well-designed Java code. Several of its recommendations are applied in JavaMart: keeping class fields private and limiting how they can be changed, making objects immutable where possible (as with a product's ID, name, category and price), using Optional to represent a value that may be absent (as in the Inventory.find() method), and avoiding float and double when exact answers are required, which supports the use of BigDecimal for money.
+
+[5] R. C. Martin, Clean Code: A Handbook of Agile Software Craftsmanship, Prentice Hall, 2008.
+This book presents principles for writing code that is easy to read, maintain and extend. JavaMart follows several of these principles: classes and methods have clear, meaningful names, each class has a single responsibility, related classes are grouped into separate packages, and errors are reported using exceptions with clear messages rather than error codes. These practices make the source code easier to understand and allow new features to be added with minimal changes, as described in the Class Design section.
+
+[6] S. Tyagi, S. Yadav, U. Singhal, and H. Chaudhary, "Analysis and development of e-commerce web application," CCICT, 2022.
+This IEEE conference paper describes the analysis and development of a complete e-commerce web application, in which users browse products, add them to a cart and check out, with payments handled through a test (sandbox) payment service. It is directly relevant to JavaMart, which simulates the same shopping workflow of browsing, cart management, checkout and simulated payment. The paper places this project within the wider context of e-commerce system development and shows that a test or simulated payment process is an accepted approach when building and demonstrating such systems.
+
+[7] J. He, "Design and implementation of e-commerce system based on the Web," ICCSN, 2011.
+This IEEE conference paper presents the design and implementation of a web-based e-commerce system that supports customer purchasing and store administration. It is relevant to JavaMart because it addresses the same problem of designing the core components of an online store and organising them into a working system. It also relates to the future scope of this project, which includes moving from an in-memory console application to a full web application backed by a database.

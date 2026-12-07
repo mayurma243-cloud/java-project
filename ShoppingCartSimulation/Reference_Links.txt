@@ -1,0 +1,5 @@
+https://docs.oracle.com/javase/tutorial/java/concepts/
+https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html
+https://patents.google.com/patent/US2950048A
+https://ieeexplore.ieee.org/document/9913557
+https://ieeexplore.ieee.org/document/6014390

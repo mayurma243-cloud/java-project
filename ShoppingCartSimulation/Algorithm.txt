@@ -1,0 +1,24 @@
+Algorithm
+
+Step 1: Start.
+Step 2: Load the product catalogue and the available coupons into memory.
+Step 3: Display the main menu and read the user's choice.
+Step 4: Perform the action for the selected option:
+   1. View products: Display all products with their price and stock.
+   2. Search products: Read a keyword and display the products whose name or category matches it.
+   3. Add to cart: Read the product ID and quantity. If the quantity is available in stock, add the item to the cart; otherwise, display an error.
+   4. View cart: Display the cart items with the subtotal, discount, tax, shipping charge and total.
+   5. Update quantity: Read the product ID and new quantity, check it against the stock and update the cart. A quantity of 0 removes the item.
+   6. Remove item: Read the product ID and remove the item from the cart.
+   7. Apply coupon: Read the coupon code. If it is valid, attach it to the cart.
+   8. Checkout:
+      a) If the cart is empty, display a message and return to the menu.
+      b) Display the cart and calculate the total: subtotal minus discount, plus 8% tax, plus the shipping charge (free above a set order value).
+      c) Read the payment method (card, wallet or cash on delivery).
+      d) Check the stock of each item again. If any item is out of stock, display an error and return to the menu.
+      e) Process the payment. If it fails, display an error and return to the menu.
+      f) If the payment succeeds, reduce the stock, save the order in the order history, clear the cart and display the order number.
+   9. Order history: Display all previous orders.
+   0. Exit: Go to Step 6.
+Step 5: If any input is invalid, display an error message. Then go back to Step 3.
+Step 6: Stop.
